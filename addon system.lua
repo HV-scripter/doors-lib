@@ -17,9 +17,8 @@
         local AddonsAPI = {}
         local AddonTab = nil
         local LastGroupSide = "Right"
-        local MainWindow = nil  -- для создания вкладок в окне
+        local MainWindow = nil
 
-        -- === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
         local function validateGame(addon, fileName)
         local gameField = addon.Game
         if not gameField then return true end
@@ -40,7 +39,6 @@
         return true
         end
 
-        -- === ОБРАБОТКА ЭЛЕМЕНТОВ ===
         local function addElement(container, addonName, element, isTab)
         if type(element) ~= "table" or not element.Type then return nil end
 
@@ -52,7 +50,6 @@
         local args = element.Arguments or {}
         local name = element.Name and (addonName .. "_" .. element.Name) or nil
 
-        -- === TAB (новая вкладка в окне) ===
         if elemType == "Tab" and isTab then
                 local tab = MainWindow:AddTab(args.Text or "Tab", args.Icon, args.Description)
                 if element.Elements then
@@ -61,13 +58,11 @@
                 return tab
         end
 
-        -- Если мы в режиме загрузки верхнеуровневых вкладок, а элемент не Tab – пропускаем
         if isTab and elemType ~= "Tab" then
                 warn("[HVHUB Addons] Add-on '" .. addonName .. "' contains top-level elements other than Tab. They will be ignored.")
                 return nil
         end
 
-        -- === TABBOX (контейнер для вкладок) ===
         if elemType == "Tabbox" then
                 local side = args.Side or "Left"
                 local tabbox
@@ -76,7 +71,6 @@
                 else
                         tabbox = container:AddRightTabbox()
                 end
-                -- Обрабатываем вложенные Tabs
                 if element.Elements then
                         for _, subElement in pairs(element.Elements) do
                                 if subElement.Type == "Tab" then
@@ -90,13 +84,10 @@
                 return tabbox
         end
 
-        -- === TAB (вкладка внутри Tabbox) ===
-        -- ВНИМАНИЕ: обрабатывается внутри Tabbox, если используется отдельно – игнорируем
         if elemType == "Tab" then
                 return nil
         end
 
-        -- === ОСТАЛЬНЫЕ ЭЛЕМЕНТЫ ===
         if elemType == "Divider" then
                 return container:AddDivider(args.Text)
         end
@@ -295,15 +286,12 @@
         return nil
         end
 
-        -- === ЗАГРУЗКА ЭЛЕМЕНТОВ (рекурсивно) ===
         local function loadElements(container, addonName, elements, isTab)
         if not elements or type(elements) ~= "table" then return end
         for _, element in pairs(elements) do
                 local ok, err = pcall(function()
                 local created = addElement(container, addonName, element, isTab)
                 if created then
-                        -- Если это Tabbox, элементы внутри уже обработаны в addElement,
-                        -- поэтому не пытаемся загружать их повторно.
                         if element.Type ~= "Tabbox" and element.Type ~= "AddTabbox" then
                                 loadElements(created, addonName, element.Elements)
                         end
@@ -315,7 +303,6 @@
         end
         end
 
-        -- === ОТОБРАЖЕНИЕ ОШИБКИ ===
         local function createErrorUI(addonName, errorMsg)
         local groupbox
         if LastGroupSide == "Right" then
@@ -338,8 +325,6 @@
                 })
         end)
         end
-
-        -- === ОПРЕДЕЛЕНИЕ СТОРОНЫ ГРУППЫ ===
         local function resolveGroupboxSide(addonSide)
         local side = type(addonSide) == "string" and addonSide:lower() or nil
         if side == "left" then return "Left" end
@@ -353,7 +338,6 @@
         end
         end
 
-        -- === ОКРУЖЕНИЕ ДЛЯ ДЕКЛАРАТИВНЫХ АДДОНОВ ===
         local function buildDeclarativeEnv(addonInfo, groupbox)
                 local Library = getgenv().Library or getgenv().lib
                 local Toggles = Library and Library.Toggles or {}
@@ -405,7 +389,6 @@
                 return env
         end
 
-        -- === ЗАГРУЗКА ДЕКЛАРАТИВНЫХ АДДОНОВ ===
         local function tryLoadDeclarativeAddon(file, fileName, fileContent)
                 local addonInfo = nil
                 local isMspaint = false
@@ -438,7 +421,6 @@
                 local groupbox
 
                 if isMspaint then
-                        -- Для mspaint: заголовок группы пустой, Title и остальное добавляем как метки (старое поведение)
                         if side == "Left" then
                                 groupbox = AddonTab:AddLeftGroupbox("")
                         else
@@ -459,7 +441,6 @@
                                 groupbox:AddDivider()
                         end
                 else
-                        -- Для hvhub: заголовок группы = Title, описание и т.д. добавляем как метки (новое поведение)
                         if side == "Left" then
                                 groupbox = AddonTab:AddLeftGroupbox(title)
                         else
@@ -492,7 +473,6 @@
                 return true
         end
 
-        -- === ЗАГРУЗКА КЛАССИЧЕСКИХ АДДОНОВ (return { ... }) ===
         local function tryLoadClassicAddon(file, fileName, fileContent)
                 local addonFunc, loadErr = loadstring(fileContent)
                 if not addonFunc then
@@ -516,7 +496,6 @@
                                 addon.Title = addon.Name
                         end
 
-                        -- Разделяем элементы на верхнеуровневые вкладки и остальные
                         local topLevelTabs = {}
                         local otherElements = {}
                         for _, element in pairs(addon.Elements) do
@@ -528,14 +507,11 @@
                         end
 
                         if #topLevelTabs > 0 then
-                                -- Если есть вкладки на верхнем уровне, загружаем только их,
-                                -- остальные игнорируем
                                 if #otherElements > 0 then
                                         warn("[HVHUB Addons] Add-on '" .. addon.Name .. "' has top-level Tabs and other elements. The other elements will be ignored.")
                                 end
                                 loadElements(MainWindow, addon.Name, topLevelTabs, true)
                         else
-                                -- Нет верхнеуровневых вкладок – создаём группу и загружаем всё
                                 local side = resolveGroupboxSide(addon.Side)
                                 local groupbox
                                 if side == "Left" then
@@ -544,7 +520,6 @@
                                         groupbox = AddonTab:AddRightGroupbox(addon.Title)
                                 end
 
-                                -- Добавляем описание, автора, версию (для классического стиля тоже)
                                 if type(addon.Description) == "string" then
                                         groupbox:AddLabel(addon.Description, true)
                                 end
@@ -565,7 +540,6 @@
                 return true
         end
 
-        -- === ОПРЕДЕЛЕНИЕ ТИПА АДДОНА ===
         local function tryLoadAddon(file, fileName)
                 local fileContent = readfile(file)
 
@@ -581,7 +555,6 @@
                 end
         end
 
-        -- === ГЛАВНАЯ ФУНКЦИЯ ===
         function AddonsAPI:Initialize(Window)
         if not checkFileSystem() then
                 warn("[HVHUB Addons] File system unavailable. Add-ons disabled.")
