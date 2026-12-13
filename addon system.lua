@@ -1,4 +1,3 @@
-local AddonsAPI = loadstring([=[
         if getgenv().hvhubaddons then
         return getgenv().hvhubaddons
         end
@@ -633,4 +632,3 @@ local AddonsAPI = loadstring([=[
         return true
         end
         return AddonsAPI
-]=])()
